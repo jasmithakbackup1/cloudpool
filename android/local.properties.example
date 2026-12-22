@@ -1,0 +1,6 @@
+# Copy to android/local.properties (git-ignored) and fill in. These values are public-safe:
+# never put the Supabase service-role key or the Google client secret here.
+SUPABASE_URL=https://YOUR-PROJECT.supabase.co
+SUPABASE_ANON_KEY=YOUR_SUPABASE_ANON_KEY
+# Path to your Android SDK (Android Studio sets this automatically)
+# sdk.dir=C\:\\Users\\YOU\\AppData\\Local\\Android\\Sdk

@@ -1,0 +1,7 @@
+project_id = "cloudpool"
+
+[functions.cloudpool-api]
+# The API dispatches several routes through one function. Each protected handler verifies
+# the user's bearer token itself. Only google-oauth-callback intentionally has no user token;
+# its one-time OAuth state is validated before any account or token mutation.
+verify_jwt = false
