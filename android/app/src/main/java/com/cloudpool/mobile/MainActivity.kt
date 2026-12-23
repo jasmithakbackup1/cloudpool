@@ -19,6 +19,9 @@ class MainActivity : ComponentActivity() {
     private val executor = Executors.newSingleThreadExecutor()
     private lateinit var status: TextView
     private lateinit var email: EditText
+    private lateinit var serverUrl: EditText
+    private lateinit var anonKey: EditText
+    private lateinit var saveConfigButton: Button
     private lateinit var signInButton: Button
     private lateinit var autoSyncButton: Button
     private lateinit var syncNowButton: Button
@@ -77,6 +80,22 @@ class MainActivity : ComponentActivity() {
             ),
         )
         root.addView(text("Existing photos are skipped when you first enable sync. Google Photos' existing cloud library cannot be scanned by this app.", 13f))
+        val config = AppConfig(this)
+        serverUrl = EditText(this).apply {
+            hint = "Supabase project URL (https://…supabase.co)"
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+            setSingleLine(true)
+            setText(config.supabaseUrl)
+        }
+        anonKey = EditText(this).apply {
+            hint = if (config.anonKey.isBlank()) "Supabase anon (public) key" else "Anon key saved — paste to replace"
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setSingleLine(true)
+        }
+        root.addView(text("Your CloudPool server", 14f, true))
+        root.addView(serverUrl)
+        root.addView(anonKey)
+        saveConfigButton = button("Save server settings") { saveServerSettings() }
         email = EditText(this).apply {
             hint = "CloudPool sign-in email"
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
@@ -111,11 +130,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun updateUi() {
-        val configured = BuildConfig.SUPABASE_URL.isNotBlank() &&
-            BuildConfig.SUPABASE_ANON_KEY.isNotBlank()
+        val configured = AppConfig(this).isConfigured
         if (!configured) {
-            showMessage("Set SUPABASE_URL and SUPABASE_ANON_KEY in android/local.properties.")
+            showMessage("Enter your Supabase URL and anon (public) key above to get started.")
             signInButton.isEnabled = false
+            email.isEnabled = false
             autoSyncButton.isEnabled = false
             syncNowButton.isEnabled = false
             signOutButton.isEnabled = false
@@ -138,6 +157,24 @@ class MainActivity : ComponentActivity() {
         if (lastError != null) status.text = lastError
         else if (signedIn) status.text = "Signed in. Link Google Drive accounts in CloudPool first."
         else status.text = "Sign in with the same CloudPool email used in the web app."
+    }
+
+    private fun saveServerSettings() {
+        val config = AppConfig(this)
+        val url = serverUrl.text.toString()
+        val key = anonKey.text.toString().ifBlank { config.anonKey }
+        AppConfig.validate(url, key)?.let { showMessage(it); return }
+        val changed = url.trim().trimEnd('/') != config.supabaseUrl || key.trim() != config.anonKey
+        config.save(url, key)
+        if (changed) {
+            // A session from another project is useless here.
+            SyncScheduler.disable(this)
+            api.signOut()
+        }
+        anonKey.setText("")
+        anonKey.hint = "Anon key saved — paste to replace"
+        updateUi()
+        showMessage("Server settings saved. Now sign in with your CloudPool email.")
     }
 
     private fun sendSignInLink() {

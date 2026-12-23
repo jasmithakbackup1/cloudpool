@@ -23,11 +23,29 @@ android {
         applicationId = "com.cloudpool.mobile"
         minSdk = 29
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = localConfig("VERSION_CODE").toIntOrNull() ?: 1
+        versionName = localConfig("VERSION_NAME").removePrefix("v").ifBlank { "0.1.0" }
         buildConfigField("String", "SUPABASE_URL", quoted(localConfig("SUPABASE_URL")))
         buildConfigField("String", "SUPABASE_ANON_KEY", quoted(localConfig("SUPABASE_ANON_KEY")))
         manifestPlaceholders["authCallbackScheme"] = "cloudpool"
+    }
+
+    signingConfigs {
+        val keystorePath = System.getenv("CLOUDPOOL_KEYSTORE_PATH")
+        if (!keystorePath.isNullOrBlank()) {
+            create("release") {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("CLOUDPOOL_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("CLOUDPOOL_KEY_ALIAS")
+                keyPassword = System.getenv("CLOUDPOOL_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig = signingConfigs.findByName("release")
+        }
     }
 
     buildFeatures {

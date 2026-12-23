@@ -49,8 +49,11 @@ class CloudPoolApi(context: Context) {
         .callTimeout(90, TimeUnit.SECONDS)
         .build()
 
+    private val config = AppConfig(context)
     private val supabaseBase: String
-        get() = BuildConfig.SUPABASE_URL.trimEnd('/')
+        get() = config.supabaseUrl.trimEnd('/')
+    private val anonKey: String
+        get() = config.anonKey
     private val apiBase: String
         get() = "$supabaseBase/functions/v1/cloudpool-api"
 
@@ -65,7 +68,7 @@ class CloudPoolApi(context: Context) {
         execute(
             Request.Builder()
                 .url(url)
-                .header("apikey", BuildConfig.SUPABASE_ANON_KEY)
+                .header("apikey", anonKey)
                 .post(
                     JSONObject()
                         .put("email", email.trim())
@@ -87,7 +90,7 @@ class CloudPoolApi(context: Context) {
         val response = execute(
             Request.Builder()
                 .url("$supabaseBase/auth/v1/token?grant_type=pkce")
-                .header("apikey", BuildConfig.SUPABASE_ANON_KEY)
+                .header("apikey", anonKey)
                 .post(
                     JSONObject().put("auth_code", code).put("code_verifier", verifier)
                         .toString().toRequestBody(jsonType),
@@ -106,7 +109,7 @@ class CloudPoolApi(context: Context) {
         val response = execute(
             Request.Builder()
                 .url("$supabaseBase/auth/v1/token?grant_type=refresh_token")
-                .header("apikey", BuildConfig.SUPABASE_ANON_KEY)
+                                .header("apikey", anonKey)
                 .post(JSONObject().put("refresh_token", current.refreshToken).toString().toRequestBody(jsonType))
                 .build(),
         )
@@ -212,7 +215,7 @@ class CloudPoolApi(context: Context) {
         val request = Request.Builder()
             .url("$apiBase/$function")
             .header("Authorization", "Bearer ${accessToken()}")
-            .header("apikey", BuildConfig.SUPABASE_ANON_KEY)
+            .header("apikey", anonKey)
             .header("Content-Type", "application/json")
             .post(body.toString().toRequestBody(jsonType))
             .build()
@@ -250,8 +253,8 @@ class CloudPoolApi(context: Context) {
     }
 
     private fun requireConfigured() {
-        if (supabaseBase.isBlank() || BuildConfig.SUPABASE_ANON_KEY.isBlank()) {
-            throw IOException("Configure SUPABASE_URL and SUPABASE_ANON_KEY in android/local.properties first.")
+        if (!config.isConfigured) {
+            throw IOException("Enter your Supabase URL and anon key in the app first.")
         }
     }
 

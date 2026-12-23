@@ -189,28 +189,43 @@ when one is full, and skips files CloudPool already has.
 
 **Prerequisites:** Live mode deployed (Steps 1–5), migration `004` applied, your Google accounts already linked in the web app, `cloudpool://auth/callback` allowed in Supabase.
 
-1. Install JDK 17 and the Android SDK 35 (Android Studio includes both).
-2. Create `android/local.properties` from [`android/local.properties.example`](android/local.properties.example):
-   ```properties
-   SUPABASE_URL=https://YOUR-PROJECT.supabase.co
-   SUPABASE_ANON_KEY=YOUR_SUPABASE_ANON_KEY
+### For users: install the app
+
+1. Download the latest `CloudPool-vX.Y.Z.apk` from this repo's **Releases** page (a `.sha256` checksum is next to it) and install it. Android will ask you to allow installs from your browser or file manager.
+2. Open the app, enter **your own** Supabase project URL and anon (public) key, and tap **Save server settings**. These stay on your phone; the published APK contains no one's keys. The app rejects a service-role key.
+3. Enter your CloudPool email, open the emailed link on the phone, then **Enable auto sync** and grant photo/video access.
+4. **Turn off backup in the Google Photos app** for every pooled account, otherwise Google makes its own extra copy.
+5. Optional: **Choose start date…** to back up everything taken from a given day onward (for example, the day your first account filled up).
+
+Don't want a native app? Open your deployed web app in Chrome and use **Install app** (it is a PWA), though it cannot sync the camera roll in the background.
+
+### For maintainers: publish a release
+
+Releases are signed with one permanent key so every update installs over the previous one. The key never goes in the repo (`*.jks` is git-ignored); it lives only in GitHub repository secrets.
+
+1. Once, create the key and keep a private backup of it (if you lose it, users must uninstall and reinstall):
+   ```bash
+   keytool -genkeypair -v -keystore cloudpool.jks -alias cloudpool -keyalg RSA -keysize 2048 -validity 10000
+   base64 -w0 cloudpool.jks     # PowerShell: [Convert]::ToBase64String([IO.File]::ReadAllBytes("cloudpool.jks"))
    ```
-   These are public values. Never add the service-role key or Google client secret.
+2. Add repository secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` (`cloudpool`), `ANDROID_KEY_PASSWORD`.
+3. Publish by pushing a tag: `git tag v1.0.0 && git push origin v1.0.0`. The **Release Android APK** workflow tests, builds, signs and attaches the APK to a GitHub Release.
+
+### Build it yourself
+
+1. Install JDK 17 and the Android SDK 35 (Android Studio includes both).
+2. Optionally pre-fill your server by creating `android/local.properties` from [`android/local.properties.example`](android/local.properties.example) (public values only; never the service-role key or Google client secret). Otherwise enter them in the app.
 3. Build and test:
    ```bash
    cd android
    ./gradlew testDebugUnitTest assembleDebug      # Windows: gradlew.bat
    ```
    The APK is at `android/app/build/outputs/apk/debug/app-debug.apk`.
-4. Install it on your phone, enter your CloudPool email, open the emailed link on the phone, then **Enable auto sync** and grant photo/video access.
-5. **Turn off backup in the Google Photos app** for every pooled account, otherwise Google makes its own extra copy.
-6. Optional: **Choose start date…** to back up everything taken from a given day onward (for example, the day your first account filled up).
 
 Good to know:
 - On first enablement only items from that moment on are backed up. Older items are assumed already backed up, because Google gives no way to check.
 - Android schedules background work roughly every six hours and may delay it for battery or network reasons. **Sync now** runs immediately.
 - Duplicate protection uses a SHA-256 fingerprint (sampled for files over 128 MB) claimed on the server, so the web app, the phone and the Photos import cannot race into duplicates.
-- This is a debug/development build. To publish it you need your own signing key (never commit it).
 
 ## 7. Importing existing Google Photos
 
@@ -243,7 +258,9 @@ Set the `VITE_*` values in your static host's build settings. Set the server-onl
 | `APP_ORIGIN` | Edge Function secret | Live | Production site origin; used after Google OAuth |
 | `APP_ORIGINS` | Edge Function secret | Live | Comma-separated allowed browser origins (production and optional localhost) |
 
-Android build values (`android/local.properties`): `SUPABASE_URL`, `SUPABASE_ANON_KEY`.
+For Android, users enter their own Supabase project URL and anon (public) key in the app.
+Developers may optionally pre-fill these public values in `android/local.properties`; they
+are not required to build or publish the generic release APK.
 
 ## 9. Account selection and failure handling
 
